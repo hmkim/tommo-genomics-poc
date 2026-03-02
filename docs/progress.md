@@ -197,3 +197,54 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 - chr1 (6x larger than chr22) shows identical point query performance — partition pruning effective
 - Large JOIN queries scale linearly with partition size (chr1 1.4GB vs chr22 236MB)
 - S3 Tables auto-compaction keeps file count optimal without manual OPTIMIZE
+
+---
+
+## Layer 3: Lambda + API Gateway REST API
+
+**Lambda**: `tommo-poc-genomics-api` (Python 3.11, 256 MB, 30s timeout)
+**API Gateway**: `tommo-poc-api` (REST, regional)
+**Base URL**: `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+**IAM Role**: `tommo-poc-lambda-role`
+**Completed**: 2026-03-02
+
+### Infrastructure
+- [x] IAM role with Athena, Glue, S3, CloudWatch, Lake Formation permissions
+- [x] Lake Formation grants (SELECT, DESCRIBE) on `genomics` database/tables
+- [x] Lambda function deployed (single function, internal routing)
+- [x] API Gateway REST API with `{proxy+}` catch-all + root `/` method
+- [x] Lambda proxy integration (ANY method, no auth)
+- [x] Deployed to stage `v1`
+
+### API Endpoints
+
+| Method | Path | Description | Avg Response |
+|--------|------|-------------|-------------|
+| GET | `/health` | Health check | <100ms |
+| GET | `/variants/{chrom}/{pos}` | Single variant lookup | ~2.6s |
+| GET | `/variants/{chrom}?af_min=&af_max=&limit=` | Search by AF range | ~2.8s |
+| GET | `/af/population/{chrom}/{pos}` | Population-stratified AF (5 super_pops) | ~3.2s |
+| GET | `/af/phenotype/{chrom}/{pos}` | Diabetes vs Control AF | ~4.1s |
+
+### Verification
+- [x] Health check: 200 OK
+- [x] Variant lookup: chr22:16058766 → rs3001810, G>A, AF=0.268
+- [x] Variant search: chr22 AF 0.01-0.02 returns correct results
+- [x] Population AF: AFR=182, EAS=414 (matches Layer 2 verification)
+- [x] Phenotype AF: Control=0.56, Diabetes=0.58 (matches Layer 2 verification)
+- [x] All 5 endpoints pass via curl through API Gateway
+
+### Key Files
+- `api/lambda_function.py` — handler + routing + response helpers
+- `api/athena_client.py` — Athena execute + poll + parse (catalog=`s3tablescatalog`, database=`genomics`)
+- `api/queries.py` — SQL templates (4 queries)
+- `scripts/20_create_lambda_role.sh` — IAM role + inline policy + LF grants
+- `scripts/21_deploy_lambda.sh` — zip + create/update Lambda + test invoke
+- `scripts/22_create_api_gateway.sh` — REST API + {proxy+} + deploy stage v1
+- `scripts/23_test_api.sh` — curl all 5 endpoints
+
+### Key Gotchas
+- Athena catalog name is `s3tablescatalog` (NOT `s3tablescatalog/tommo-poc-iceberg`); the bucket routing is handled internally
+- Use `QueryExecutionContext` with `Catalog` and `Database` params rather than embedding catalog path in SQL
+- Lambda role needs Lake Formation grants (not just IAM permissions) to access S3 Tables via Athena
+- AWS CLI v2 requires `--cli-binary-format raw-in-base64-out` for Lambda invoke payloads
