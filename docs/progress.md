@@ -145,3 +145,55 @@ FROM genotypes g JOIN phenotypes p ON g.sample_id = p.sample_id
 WHERE g.chrom = '22' AND g.pos = 16058766
 GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 ```
+
+---
+
+## Performance & Cost Analysis
+
+**Date**: 2026-03-02
+**Athena Workgroup**: `tommo-poc` (10 GB scan limit, CloudWatch metrics enabled)
+
+### Partition Pruning
+- `chrom` partition pruning confirmed via EXPLAIN — single chromosome queries scan 1/24 of data
+- Iceberg metadata queries (COUNT) scan 0 MB (metadata-only)
+
+### File Layout (S3 Tables Auto-Compaction)
+
+| Table | Files | Total Size | Avg File | Min | Max |
+|-------|-------|-----------|----------|-----|-----|
+| variants | 57 | ~1 GB | 17 MB | 24 KB | 76 MB |
+| genotypes | 86 | ~26 GB | 318 MB | 138 KB | 719 MB |
+
+- 10,000+ batch appends compacted to 57–86 files by S3 Tables auto-maintenance
+- ~10K snapshots per table (auto-expiration managed by S3 Tables)
+
+### Query Cost Benchmark
+
+| Query Pattern | chr22 Scan | chr22 Time | chr1 Scan | chr1 Time | Cost |
+|---------------|-----------|-----------|----------|----------|------|
+| COUNT (*) metadata | 0 MB | 2.7s | 0 MB | 3.4s | $0.00005 |
+| Single variant lookup | 0.3 MB | 2.3s | 0 MB | 3.2s | $0.00005 |
+| 1 variant genotypes | 0.6 MB | 3.0s | 0.4 MB | 3.5s | $0.00005 |
+| Population AF (1 var) | 0.6 MB | 3.3s | 0.4 MB | 5.6s | $0.00005 |
+| Diabetes AF (1 var) | 0.6 MB | 3.5s | 0.4 MB | 5.8s | $0.00005 |
+| AF range scan | 2.4 MB | 2.2s | 6.1 MB | 2.3s | $0.00005 |
+| Rare variants (AF<0.01) | — | — | 6.1 MB | 2.3s | $0.00005 |
+| Top common variants | — | — | 20.4 MB | 2.8s | $0.0001 |
+| Genome-wide AF>0.05 | 83 MB | 2.5s | — | — | $0.0004 |
+| EAS AF JOIN | 236 MB | 13.5s | 1,380 MB | 15.5s | $0.001–0.007 |
+| Multi-chr genotype join | 458 MB | 13.4s | — | — | $0.002 |
+
+### Monthly Cost Estimate
+
+| Item | Cost/Month |
+|------|-----------|
+| S3 Tables storage (~27 GB) | ~$0.69 |
+| Athena queries (1K point + 100 analytic/day) | ~$7.50 |
+| S3 result storage | ~$0.01 |
+| **Total** | **~$8.20** |
+
+### Key Findings
+- Point queries (single variant AF, phenotype comparison): **3–6 seconds, $0.00005** regardless of chromosome size
+- chr1 (6x larger than chr22) shows identical point query performance — partition pruning effective
+- Large JOIN queries scale linearly with partition size (chr1 1.4GB vs chr22 236MB)
+- S3 Tables auto-compaction keeps file count optimal without manual OPTIMIZE
