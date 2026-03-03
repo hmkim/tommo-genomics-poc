@@ -197,3 +197,50 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 - chr1 (6x larger than chr22) shows identical point query performance — partition pruning effective
 - Large JOIN queries scale linearly with partition size (chr1 1.4GB vs chr22 236MB)
 - S3 Tables auto-compaction keeps file count optimal without manual OPTIMIZE
+
+---
+
+## Layer 3: REST API — Authentication & Caching
+
+**Date**: 2026-03-03
+**API**: `tommo-poc-api` (`1o1k4f1gv2`), stage `v1`
+**Base URL**: `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+
+### API Key Authentication
+- [x] `/health` resource — explicit GET, `apiKeyRequired: false` (unauthenticated)
+- [x] `{proxy+}` ANY — `apiKeyRequired: true`
+- [x] `/` ANY — `apiKeyRequired: true`
+- [x] API key: `tommo-poc-key` (saved to `/tmp/tommo-api-key.txt`)
+- [x] Usage plan: `tommo-poc-plan` — 50 req/s, burst 100, quota 10K/day
+
+### API Gateway Cache
+- [x] Cache cluster: 0.5 GB ($14/mo)
+- [x] TTL: 3600s (1 hour) — safe for static 1000 Genomes data
+- [x] Encryption: enabled
+- [x] Cache key: resource path (covers point variant lookups)
+
+### Endpoint Summary
+
+| Endpoint | Auth | Description |
+|----------|------|-------------|
+| `GET /health` | None | Health check |
+| `GET /variants/{chrom}/{pos}` | API key | Single variant lookup |
+| `GET /variants/{chrom}?af_min&af_max&limit` | API key | AF range query |
+| `GET /af/population/{chrom}/{pos}` | API key | Population-level AF |
+| `GET /af/phenotype/{chrom}/{pos}` | API key | Phenotype-stratified AF |
+
+### Scripts
+- `scripts/22_create_api_gateway.sh` — API key + usage plan + cache setup
+- `scripts/23_test_api.sh` — auth + endpoint + cache tests
+
+### Updated Monthly Cost Estimate
+
+| Item | Cost/Month |
+|------|-----------|
+| S3 Tables storage (~27 GB) | ~$0.69 |
+| Athena queries (1K point + 100 analytic/day) | ~$7.50 |
+| S3 result storage | ~$0.01 |
+| API Gateway cache (0.5 GB) | ~$14.00 |
+| API Gateway requests (~35K/day) | ~$3.50 |
+| Lambda invocations (~35K/day) | ~$0.50 |
+| **Total** | **~$26.20** |
