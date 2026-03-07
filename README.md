@@ -64,7 +64,7 @@ curl -H "x-api-key: $TOMMO_API_KEY" \
   https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/population/22/16058766
 ```
 
-See [docs/api.md](docs/api.md) for full API reference with response formats.
+See [docs/api.md](docs/api.md) for full API reference and [docs/examples.md](docs/examples.md) for rich query examples including population comparisons, disease associations, and multi-criteria phenotype analysis.
 
 ## Project Structure
 
