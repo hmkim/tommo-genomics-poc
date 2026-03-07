@@ -236,19 +236,29 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 - Input validation: whitelisted columns, type-checked values, prevents SQL injection
 - Lambda code saved in `api/` directory (lambda_function.py, athena_client.py, queries.py)
 
+### CloudFront CDN Cache (2026-03-07)
+- [x] Distribution: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
+- [x] Cache key: **path + all query strings** (phenotype 파라미터별 개별 캐시)
+- [x] Origin request: `x-api-key` 헤더 포워딩 (캐시 키에는 미포함)
+- [x] TTL: 3600s default, 86400s max
+- [x] Compression: gzip + brotli
+- [x] API Gateway 캐시 비활성화 → CloudFront로 대체 (비용 $14/mo 절감)
+- **성능**: cold 3-5s (Athena) → warm **17-28ms** (~150x 속도 향상)
+
 ### Scripts
 - `scripts/21_deploy_lambda.sh` — package + deploy Lambda function
-- `scripts/22_create_api_gateway.sh` — API key + usage plan + cache setup
-- `scripts/23_test_api.sh` — auth + endpoint + phenotype criteria + security + cache tests
+- `scripts/22_create_api_gateway.sh` — API key + usage plan setup
+- `scripts/23_test_api.sh` — auth + endpoint + phenotype criteria + security tests
+- `scripts/24_create_cloudfront.sh` — CloudFront distribution + cache/origin policies
 
 ### Updated Monthly Cost Estimate
 
 | Item | Cost/Month |
 |------|-----------|
 | S3 Tables storage (~27 GB) | ~$0.69 |
-| Athena queries (1K point + 100 analytic/day) | ~$7.50 |
+| Athena queries (reduced by CF cache) | ~$3.00 |
 | S3 result storage | ~$0.01 |
-| API Gateway cache (0.5 GB) | ~$14.00 |
-| API Gateway requests (~35K/day) | ~$3.50 |
-| Lambda invocations (~35K/day) | ~$0.50 |
-| **Total** | **~$26.20** |
+| API Gateway requests | ~$3.50 |
+| Lambda invocations (reduced by CF cache) | ~$0.20 |
+| CloudFront (10M req/mo, 1GB transfer) | ~$1.00 |
+| **Total** | **~$8.40** |

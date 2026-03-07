@@ -1,6 +1,7 @@
 # API Reference
 
-**Base URL**: `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+**CloudFront URL** (recommended): `https://d2j6d8czbgjyup.cloudfront.net`
+**API Gateway URL** (direct): `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
 
 ## Authentication
 
@@ -247,13 +248,15 @@ Invalid inputs return `400 Bad Request`:
 
 ## Performance
 
-| Query Type | Uncached | Cached | Athena Scan |
-|------------|----------|--------|-------------|
-| Single variant | 2-3s | ~125ms | <1 MB |
-| AF range (limit 100) | 2-3s | ~125ms | 2-6 MB |
-| Population AF | 3-6s | ~125ms | <1 MB |
-| Phenotype AF | 3-6s | ~125ms | <1 MB |
+| Query Type | Uncached (Athena) | Cached (CloudFront) |
+|------------|-------------------|---------------------|
+| Single variant | 2-3s | ~20ms |
+| AF range (limit 100) | 2-3s | ~20ms |
+| Population AF | 3-5s | ~20ms |
+| Phenotype AF (any criteria) | 3-5s | ~20ms |
 
-- Cache TTL: 3600 seconds (1 hour)
-- Cache is keyed on the resource path
+- **CloudFront cache**: path + all query strings as cache key
+- Cache TTL: 3600s default (1 hour), 86400s max (24 hours)
+- Different query parameters = different cache entries
 - First request after TTL expiry triggers a fresh Athena query
+- `x-cache: Hit from cloudfront` header indicates cache hit
