@@ -1,6 +1,6 @@
 #!/bin/bash
 # scripts/23_test_api.sh
-# Tests API key auth + caching on tommo-poc-api
+# Tests API key auth, endpoints, custom phenotype criteria, and caching
 #
 # Usage: bash scripts/23_test_api.sh
 #   or:  TOMMO_API_KEY=xxx bash scripts/23_test_api.sh
@@ -53,7 +53,7 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/variants/22/16058766")
 check "/variants/22/16058766 (no key) → 403" "403" "$CODE"
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/af/population/22/16058766")
-check "/af/population/22/16058766 (no key) → 403" "403" "$CODE"
+check "/af/population (no key) → 403" "403" "$CODE"
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/health")
 check "/health (with key) → 200" "200" "$CODE"
@@ -72,29 +72,50 @@ CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af
 check "GET /af/population/22/16058766" "200" "$CODE"
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/16058766")
-check "GET /af/phenotype/22/16058766" "200" "$CODE"
+check "GET /af/phenotype/22/16058766 (default)" "200" "$CODE"
 
-# --- Response Content Spot-Check ---
+# --- Custom Phenotype Criteria Tests ---
+echo ""
+echo "--- Custom Phenotype Criteria ---"
+
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/16058766?hba1c_min=8.6")
+check "GET /af/phenotype (HbA1c >= 8.6)" "200" "$CODE"
+
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/16058766?diabetes=true&bmi_min=30")
+check "GET /af/phenotype (diabetes + BMI >= 30)" "200" "$CODE"
+
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/16058766?age_min=60")
+check "GET /af/phenotype (age >= 60)" "200" "$CODE"
+
+# --- Input Validation / Security Tests ---
+# Use unique positions to avoid cache hits from earlier tests
+echo ""
+echo "--- Security Tests ---"
+
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/variants/99/12345")
+check "Invalid chrom → 400" "400" "$CODE"
+
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/17000001?diabetes=DROP")
+check "Invalid diabetes param → 400" "400" "$CODE"
+
+# --- Response Spot-Check ---
 echo ""
 echo "--- Response Spot-Check ---"
 
-BODY=$(curl -s -H "x-api-key: $API_KEY" "$BASE/af/population/22/16058766")
-echo "  Population AF response (truncated):"
-echo "  $BODY" | head -c 200
-echo ""
+BODY=$(curl -s -H "x-api-key: $API_KEY" "$BASE/af/phenotype/22/17000002?hba1c_min=8.6")
+echo "  HbA1c>=8.6 response:"
+echo "  $BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); [print(f'    {g[\"cohort\"]}: n={g[\"n_samples\"]}, af={float(g[\"af\"]):.4f}') for g in d.get('groups',[])]" 2>/dev/null || echo "  $BODY" | head -c 200
 
 # --- Cache Performance Test ---
 echo ""
 echo "--- Cache Test ---"
 
-# First call (cold)
 START=$(date +%s%N)
 curl -s -o /dev/null -H "x-api-key: $API_KEY" "$BASE/variants/22/16058766"
 END=$(date +%s%N)
 COLD_MS=$(( (END - START) / 1000000 ))
 echo "  Cold call: ${COLD_MS}ms"
 
-# Second call (should be cached)
 START=$(date +%s%N)
 curl -s -o /dev/null -H "x-api-key: $API_KEY" "$BASE/variants/22/16058766"
 END=$(date +%s%N)
@@ -102,8 +123,7 @@ HOT_MS=$(( (END - START) / 1000000 ))
 echo "  Warm call: ${HOT_MS}ms"
 
 if [ "$HOT_MS" -lt "$COLD_MS" ]; then
-  SPEEDUP=$(( COLD_MS - HOT_MS ))
-  echo "  Cache effect: ${COLD_MS}ms → ${HOT_MS}ms (${SPEEDUP}ms faster)"
+  echo "  Cache effect: ${COLD_MS}ms → ${HOT_MS}ms ($(( COLD_MS - HOT_MS ))ms faster)"
 else
   echo "  Note: Cache may still be provisioning (~5 min after enable)"
 fi

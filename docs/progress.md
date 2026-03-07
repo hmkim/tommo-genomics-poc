@@ -227,11 +227,19 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 | `GET /variants/{chrom}/{pos}` | API key | Single variant lookup |
 | `GET /variants/{chrom}?af_min&af_max&limit` | API key | AF range query |
 | `GET /af/population/{chrom}/{pos}` | API key | Population-level AF |
-| `GET /af/phenotype/{chrom}/{pos}` | API key | Phenotype-stratified AF |
+| `GET /af/phenotype/{chrom}/{pos}?...` | API key | Custom phenotype-stratified AF |
+
+### Custom Phenotype Criteria (2026-03-07)
+- `/af/phenotype` endpoint extended with query parameters for flexible case/control grouping
+- Supported params: `diabetes`, `hba1c_min/max`, `bmi_min/max`, `age_min/max`
+- Multiple params combined with AND; defaults to `diabetes=true` (backward compatible)
+- Input validation: whitelisted columns, type-checked values, prevents SQL injection
+- Lambda code saved in `api/` directory (lambda_function.py, athena_client.py, queries.py)
 
 ### Scripts
+- `scripts/21_deploy_lambda.sh` — package + deploy Lambda function
 - `scripts/22_create_api_gateway.sh` — API key + usage plan + cache setup
-- `scripts/23_test_api.sh` — auth + endpoint + cache tests
+- `scripts/23_test_api.sh` — auth + endpoint + phenotype criteria + security + cache tests
 
 ### Updated Monthly Cost Estimate
 

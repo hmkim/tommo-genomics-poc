@@ -165,7 +165,8 @@ curl -H "x-api-key: $KEY" \
 
 ### GET /af/phenotype/{chrom}/{pos}
 
-Get allele frequency stratified by diabetes phenotype (simulated).
+Get allele frequency stratified by custom phenotype criteria (case vs control).
+Supports flexible case group definition via query parameters.
 
 **Path Parameters**:
 | Parameter | Type | Description | Example |
@@ -173,32 +174,72 @@ Get allele frequency stratified by diabetes phenotype (simulated).
 | chrom | string | Chromosome (1-22, X, Y) | `22` |
 | pos | integer | Genomic position | `16058766` |
 
-**Example**:
+**Query Parameters** (all optional, combined with AND):
+| Parameter | Type | Description | Example |
+|-----------|------|-------------|---------|
+| diabetes | string | `true` or `false` | `diabetes=true` |
+| hba1c_min | float | HbA1c >= threshold | `hba1c_min=8.6` |
+| hba1c_max | float | HbA1c <= threshold | `hba1c_max=5.5` |
+| bmi_min | float | BMI >= threshold | `bmi_min=30` |
+| bmi_max | float | BMI <= threshold | `bmi_max=25` |
+| age_min | float | Age >= threshold | `age_min=60` |
+| age_max | float | Age <= threshold | `age_max=40` |
+
+No parameters defaults to `diabetes=true` (backward compatible).
+
+**Examples**:
 ```bash
+# Default: diabetes vs control
 curl -H "x-api-key: $KEY" \
   "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766"
+
+# Custom: HbA1c >= 8.6
+curl -H "x-api-key: $KEY" \
+  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?hba1c_min=8.6"
+
+# Compound: diabetes AND BMI >= 30
+curl -H "x-api-key: $KEY" \
+  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?diabetes=true&bmi_min=30"
 ```
 
 **Response** `200 OK`:
 ```json
 {
   "status": "success",
-  "query_time_ms": 3500,
+  "query_time_ms": 3800,
   "chrom": "22",
   "pos": 16058766,
+  "criteria": "diabetes=true AND bmi>=30.0",
   "groups": [
-    {"group": "Control", "n_samples": "2115", "af": "0.564"},
-    {"group": "Diabetes", "n_samples": "389", "af": "0.581"}
+    {"cohort": "Case(diabetes=true, bmi>=30.0)", "n_samples": "9", "ac": "12", "af": "0.667"},
+    {"cohort": "Control", "n_samples": "1180", "ac": "1331", "af": "0.564"}
   ]
 }
 ```
 
 ---
 
+## Input Validation & Security
+
+All inputs are validated before query execution to prevent SQL injection:
+
+- **Chromosome**: must be one of `1`-`22`, `X`, `Y`
+- **Position**: must be integer between 1 and 300,000,000
+- **AF values**: must be float between 0.0 and 1.0
+- **Limit**: must be integer between 1 and 10,000
+- **Phenotype params**: column names are whitelisted (`hba1c`, `bmi`, `age`, `diabetes`); numeric values are parsed and validated; boolean values must be `true` or `false`
+
+Invalid inputs return `400 Bad Request`:
+```json
+{"error": "Invalid chromosome: 99"}
+{"error": "diabetes must be 'true' or 'false'"}
+```
+
 ## Error Responses
 
 | HTTP Code | Meaning | Cause |
 |-----------|---------|-------|
+| 400 | Bad Request | Invalid input parameters |
 | 403 | Forbidden | Missing or invalid API key |
 | 404 | Not Found | Unknown endpoint path |
 | 429 | Too Many Requests | Rate/quota limit exceeded |

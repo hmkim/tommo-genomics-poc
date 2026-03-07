@@ -7,9 +7,6 @@
 
 set -euo pipefail
 
-# Ensure we use the EC2 instance role
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN 2>/dev/null || true
-
 REGION=ap-northeast-1
 API_ID=1o1k4f1gv2
 ROOT_ID=ptyyetcbae
@@ -133,21 +130,40 @@ aws apigateway create-usage-plan-key \
   --region "$REGION" > /dev/null
 echo "  API key linked to usage plan"
 
-# --- Step 7: Deploy changes ---
+# --- Step 7: Configure {proxy+} cache key to include path ---
 echo ""
-echo "--- Step 7: Create new deployment ---"
+echo "--- Step 7: Configure cache key (proxy path parameter) ---"
+
+aws apigateway update-method \
+  --rest-api-id "$API_ID" \
+  --resource-id "$PROXY_ID" \
+  --http-method ANY \
+  --patch-operations 'op=add,path=/requestParameters/method.request.path.proxy,value=true' \
+  --region "$REGION" > /dev/null
+
+aws apigateway update-integration \
+  --rest-api-id "$API_ID" \
+  --resource-id "$PROXY_ID" \
+  --http-method ANY \
+  --patch-operations 'op=add,path=/cacheKeyParameters/method.request.path.proxy' \
+  --region "$REGION" > /dev/null
+echo "  Cache key: method.request.path.proxy"
+
+# --- Step 8: Deploy changes ---
+echo ""
+echo "--- Step 8: Create new deployment ---"
 
 DEPLOY_ID=$(aws apigateway create-deployment \
   --rest-api-id "$API_ID" \
   --stage-name "$STAGE" \
-  --description "Add API key auth + /health resource" \
+  --description "Add API key auth + /health resource + cache key fix" \
   --region "$REGION" \
   --query 'id' --output text)
 echo "  Deployment ID: $DEPLOY_ID"
 
-# --- Step 8: Enable stage cache ---
+# --- Step 9: Enable stage cache ---
 echo ""
-echo "--- Step 8: Enable API Gateway cache (0.5 GB, TTL 3600s) ---"
+echo "--- Step 9: Enable API Gateway cache (0.5 GB, TTL 3600s) ---"
 
 aws apigateway update-stage \
   --rest-api-id "$API_ID" \
@@ -169,9 +185,9 @@ aws apigateway update-stage \
   --region "$REGION" > /dev/null
 echo "  Default TTL: 3600s, encryption: enabled"
 
-# --- Step 9: Save API key ---
+# --- Step 10: Save API key ---
 echo ""
-echo "--- Step 9: Save API key ---"
+echo "--- Step 10: Save API key ---"
 echo "$API_KEY_VALUE" > /tmp/tommo-api-key.txt
 echo "  Saved to /tmp/tommo-api-key.txt"
 
