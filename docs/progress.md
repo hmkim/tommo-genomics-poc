@@ -238,12 +238,12 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 
 ### CloudFront CDN Cache (2026-03-07)
 - [x] Distribution: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
-- [x] Cache key: **path + all query strings** (phenotype 파라미터별 개별 캐시)
-- [x] Origin request: `x-api-key` 헤더 포워딩 (캐시 키에는 미포함)
+- [x] Cache key: **path + all query strings** (separate cache per phenotype params)
+- [x] Origin request: forwards `x-api-key` header (not included in cache key)
 - [x] TTL: 3600s default, 86400s max
 - [x] Compression: gzip + brotli
-- [x] API Gateway 캐시 비활성화 → CloudFront로 대체 (비용 $14/mo 절감)
-- **성능**: cold 3-5s (Athena) → warm **17-28ms** (~150x 속도 향상)
+- [x] API Gateway cache disabled → replaced by CloudFront (saves $14/mo)
+- **Performance**: cold 3-5s (Athena) → warm **17-28ms** (~150x speedup)
 
 ### Scripts
 - `scripts/21_deploy_lambda.sh` — package + deploy Lambda function

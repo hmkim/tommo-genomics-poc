@@ -1,155 +1,155 @@
-# ToMMO PoC — 성능 리포트
+# ToMMO PoC — Performance Report
 
-**날짜**: 2026-03-07
-**환경**: API Gateway → Lambda (Python 3.11) → Athena → S3 Tables (Iceberg)
-**데이터**: 1000 Genomes Phase 3 — 89.6M variants, 16B genotypes, 2,504 samples
+**Date**: 2026-03-07
+**Stack**: API Gateway → Lambda (Python 3.11) → Athena → S3 Tables (Iceberg)
+**Data**: 1000 Genomes Phase 3 — 89.6M variants, 16B genotypes, 2,504 samples
 
-## 시나리오별 성능 (3회 반복, min / avg / max)
+## Per-Scenario Latency (3 runs each, min / avg / max)
 
-| # | 시나리오 | E2E (ms) | Athena (ms) | Overhead (ms) |
+| # | Scenario | E2E (ms) | Athena (ms) | Overhead (ms) |
 |---|---------|----------|-------------|---------------|
-| 1 | 단일 변이 조회 (chr22:16058766) | 2,425 / 2,502 / 2,629 | 2,273 / 2,348 / 2,469 | 152 / 154 / 160 |
-| 2 | 인구 집단별 AF (5 populations) | 2,935 / 3,436 / 3,954 | 2,799 / 3,300 / 3,814 | 132 / 136 / 140 |
-| 3 | 당뇨 vs 대조군 (diabetes=true) | 3,967 / 5,518 / 8,083 | 3,831 / 5,382 / 7,948 | 135 / 136 / 138 |
-| 4 | HbA1c ≥ 8.6 고위험군 | 2,912 / 3,418 / 3,938 | 2,776 / 3,282 / 3,800 | 134 / 136 / 138 |
-| 5 | 비만 당뇨 (diabetes + BMI≥30) | 3,930 / 4,266 / 4,440 | 3,789 / 4,126 / 4,303 | 137 / 140 / 142 |
-| 6 | 고령층 (age ≥ 60) | 3,405 / 3,420 / 3,447 | 3,270 / 3,284 / 3,309 | 135 / 136 / 138 |
-| 7 | chr1:10177 당뇨 vs 대조군 | 3,386 / 3,582 / 3,948 | 3,256 / 3,448 / 3,813 | 130 / 133 / 135 |
-| 8 | AF 범위 검색 (chr22, 1–5%) | 2,383 / 2,911 / 3,929 | 2,243 / 2,774 / 3,793 | 136 / 137 / 140 |
+| 1 | Single variant lookup (chr22:16058766) | 2,425 / 2,502 / 2,629 | 2,273 / 2,348 / 2,469 | 152 / 154 / 160 |
+| 2 | Population AF (5 super-populations) | 2,935 / 3,436 / 3,954 | 2,799 / 3,300 / 3,814 | 132 / 136 / 140 |
+| 3 | Diabetes vs control (diabetes=true) | 3,967 / 5,518 / 8,083 | 3,831 / 5,382 / 7,948 | 135 / 136 / 138 |
+| 4 | HbA1c ≥ 8.6 high-risk group | 2,912 / 3,418 / 3,938 | 2,776 / 3,282 / 3,800 | 134 / 136 / 138 |
+| 5 | Obese diabetics (diabetes + BMI≥30) | 3,930 / 4,266 / 4,440 | 3,789 / 4,126 / 4,303 | 137 / 140 / 142 |
+| 6 | Elderly (age ≥ 60) | 3,405 / 3,420 / 3,447 | 3,270 / 3,284 / 3,309 | 135 / 136 / 138 |
+| 7 | chr1:10177 diabetes vs control | 3,386 / 3,582 / 3,948 | 3,256 / 3,448 / 3,813 | 130 / 133 / 135 |
+| 8 | AF range search (chr22, 1–5%) | 2,383 / 2,911 / 3,929 | 2,243 / 2,774 / 3,793 | 136 / 137 / 140 |
 
-- **E2E**: 클라이언트 → API Gateway → Lambda → Athena → Lambda → API Gateway → 클라이언트 (전체 왕복)
-- **Athena**: Lambda 내부에서 측정한 순수 Athena 쿼리 시간 (`start_query_execution` ~ `get_query_results`)
-- **Overhead**: E2E − Athena (네트워크 + API Gateway + Lambda 처리)
+- **E2E**: Full round-trip: client → API Gateway → Lambda → Athena → Lambda → API Gateway → client
+- **Athena**: Pure Athena query time measured inside Lambda (`start_query_execution` ~ `get_query_results`)
+- **Overhead**: E2E − Athena (network + API Gateway + Lambda processing)
 
-## API vs Athena 직접 쿼리 비교
+## API vs Direct Athena Query Comparison
 
-### 결과 동일성
+### Result Equivalence
 
-API는 Lambda 내부에서 Athena SQL을 실행하므로 **결과는 100% 동일**합니다.
+The API executes Athena SQL inside Lambda, so **results are 100% identical** to direct Athena queries.
 
 ```
-경로: 클라이언트 → API Gateway → Lambda → Athena API (StartQueryExecution)
-                                            ↓
-                                  동일한 워크그룹 (tommo-poc)
-                                  동일한 카탈로그 (s3tablescatalog)
-                                  동일한 SQL 쿼리
+Path: Client → API Gateway → Lambda → Athena API (StartQueryExecution)
+                                         ↓
+                              Same workgroup (tommo-poc)
+                              Same catalog (s3tablescatalog)
+                              Same SQL query
 ```
 
-### 검증 결과 (rs3001810, chr22:16058766)
+### Verified Results (rs3001810, chr22:16058766)
 
-**단일 변이 조회**:
+**Single variant lookup**:
 ```
 variant_id=rs3001810, ref=G, alt=A, AF=0.268171, AN=5008
 ```
 
-**인구 집단별 AF**:
-| 집단 | 샘플수 | AC | AF |
-|------|--------|-----|--------|
+**Population AF**:
+| Population | Samples | AC | AF |
+|------------|---------|-----|--------|
 | AFR | 172 | 182 | 0.5291 |
 | AMR | 201 | 228 | 0.5672 |
 | EAS | 350 | 414 | 0.5914 |
 | EUR | 230 | 257 | 0.5587 |
 | SAS | 236 | 262 | 0.5551 |
 
-**당뇨 vs 대조군**:
-| 그룹 | 샘플수 | AC | AF |
-|------|--------|------|--------|
+**Diabetes vs control**:
+| Group | Samples | AC | AF |
+|-------|---------|------|--------|
 | Case (diabetes=true) | 190 | 222 | 0.5842 |
 | Control | 999 | 1,121 | 0.5611 |
 
-**HbA1c ≥ 8.6 고위험군**:
-| 그룹 | 샘플수 | AC | AF |
-|------|--------|-----|--------|
+**HbA1c ≥ 8.6 high-risk**:
+| Group | Samples | AC | AF |
+|-------|---------|-----|--------|
 | Case (hba1c≥8.6) | 3 | 4 | 0.6667 |
 | Control | 1,186 | 1,339 | 0.5645 |
 
-**비만 당뇨 (diabetes + BMI≥30)**:
-| 그룹 | 샘플수 | AC | AF |
-|------|--------|-----|--------|
+**Obese diabetics (diabetes + BMI≥30)**:
+| Group | Samples | AC | AF |
+|-------|---------|-----|--------|
 | Case | 9 | 12 | 0.6667 |
 | Control | 1,180 | 1,331 | 0.5640 |
 
-## 성능 분석
+## Latency Analysis
 
-### 시간 분포
+### Time Distribution
 
 ```
-전체 E2E 시간 구성:
+E2E time breakdown:
 
-  ┌─────────────────────────────────────────┬──────┐
-  │          Athena 쿼리 (96%)               │ 오버 │
-  │  시작 → 파티션프루닝 → 스캔 → 집계 → 결과  │ 헤드 │
-  │          2,200 ~ 5,400ms                 │ 4%  │
-  └─────────────────────────────────────────┴──────┘
-                                            ~136ms
+  ┌──────────────────────────────────────────────┬──────────┐
+  │           Athena query (96%)                  │ Overhead │
+  │  start → partition pruning → scan → agg → result │   4%     │
+  │           2,200 ~ 5,400ms                     │          │
+  └──────────────────────────────────────────────┴──────────┘
+                                                   ~136ms
 ```
 
-- **Athena 쿼리**: 전체 시간의 **~96%** (2.2~5.4초)
-- **오버헤드**: 전체 시간의 **~4%** (~136ms 고정)
-  - 네트워크 왕복 (클라이언트 ↔ API Gateway): ~50ms
-  - API Gateway 처리: ~30ms
-  - Lambda 실행 (routing + JSON 직렬화): ~20ms
-  - Lambda → Athena API 왕복: ~36ms
+- **Athena query**: **~96%** of total time (2.2–5.4s)
+- **Overhead**: **~4%** of total (~136ms, constant)
+  - Network round-trip (client ↔ API Gateway): ~50ms
+  - API Gateway processing: ~30ms
+  - Lambda execution (routing + JSON serialization): ~20ms
+  - Lambda → Athena API round-trip: ~36ms
 
-### 주요 발견
+### Key Findings
 
-1. **Athena가 병목**: 전체 응답 시간의 96%가 Athena 쿼리 시간
-2. **API 오버헤드 미미**: ~136ms로 일정 (쿼리 복잡도에 무관)
-3. **파티션 프루닝 효과**: chr22 (236MB) vs chr1 (1.4GB)에서 포인트 쿼리 성능 동일 (3.4초 vs 3.6초)
-4. **커스텀 phenotype 조건**: SQL WHERE절 조건만 변경되므로 추가 비용/시간 없음
-5. **JOIN 쿼리 (population/phenotype AF)**: genotypes + samples/phenotypes JOIN → 3~5초
-6. **단순 조회 (variant lookup, AF range)**: variants 테이블만 스캔 → 2~3초
+1. **Athena is the bottleneck**: 96% of response time is Athena query execution
+2. **API overhead is negligible**: ~136ms, constant regardless of query complexity
+3. **Partition pruning effective**: chr22 (236MB) vs chr1 (1.4GB) show identical point query performance (3.4s vs 3.6s)
+4. **Custom phenotype criteria**: Only changes SQL WHERE clause — no additional cost or latency
+5. **JOIN queries (population/phenotype AF)**: genotypes + samples/phenotypes JOIN → 3–5s
+6. **Simple lookups (variant, AF range)**: variants table scan only → 2–3s
 
-### 비용 분석 (쿼리당)
+### Per-Query Cost
 
-| 쿼리 타입 | 예상 스캔량 | 비용/쿼리 |
-|-----------|-----------|----------|
-| 단일 변이 조회 | < 1 MB | $0.00005 |
-| AF 범위 검색 | 2-6 MB | $0.00005 |
+| Query Type | Est. Scan | Cost/Query |
+|------------|-----------|------------|
+| Single variant lookup | < 1 MB | $0.00005 |
+| AF range search | 2-6 MB | $0.00005 |
 | Population AF (JOIN) | ~0.6 MB | $0.00005 |
 | Phenotype AF (JOIN) | ~0.6 MB | $0.00005 |
-| Genome-wide 스캔 | 80-1,400 MB | $0.0004-$0.007 |
+| Genome-wide scan | 80-1,400 MB | $0.0004-$0.007 |
 
-> Athena 최소 과금 단위: 10MB ($0.00005/쿼리)
+> Athena minimum charge: 10MB per query ($0.00005/query)
 
-## CloudFront 캐싱 성능 (2026-03-07 추가)
+## CloudFront CDN Cache Performance
 
-API Gateway 캐시를 CloudFront로 대체. Query string을 캐시 키에 포함하여 phenotype 파라미터별 개별 캐싱 가능.
+Replaced API Gateway cache with CloudFront. Query strings are included in the cache key, enabling per-parameter caching for phenotype queries.
 
 **Distribution**: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
 
-### CloudFront vs API Gateway 직접 호출
+### CloudFront vs Direct API Gateway
 
-| 호출 방식 | 응답 시간 | 비고 |
-|-----------|----------|------|
-| API Gateway (Athena 실행) | 2,400~5,000ms | 매번 Athena 쿼리 |
-| CloudFront cold (cache miss) | 3,100~4,500ms | Athena + CF 오버헤드 |
-| **CloudFront warm (cache hit)** | **17~28ms** | **~150x 속도 향상** |
+| Access Method | Response Time | Notes |
+|---------------|---------------|-------|
+| API Gateway (Athena execution) | 2,400–5,000ms | Every call runs Athena |
+| CloudFront cold (cache miss) | 3,100–4,500ms | Athena + CF overhead |
+| **CloudFront warm (cache hit)** | **17–28ms** | **~150x speedup** |
 
-### Query String별 캐시 분리 검증
+### Query String Cache Separation Verified
 
-| URL | 캐시 키 | 결과 |
-|-----|---------|------|
+| URL | Cache Key | Result |
+|-----|-----------|--------|
 | `/af/phenotype/22/16058766` | path only | criteria=diabetes=true |
 | `/af/phenotype/22/16058766?hba1c_min=8.6` | path + hba1c_min=8.6 | criteria=hba1c>=8.6 |
 | `/af/phenotype/22/16058766?diabetes=true&bmi_min=30` | path + diabetes + bmi_min | criteria=diabetes=true AND bmi>=30.0 |
 
-→ 각각 다른 캐시 엔트리로 정확한 결과 반환 확인
+→ Each query returns correct results from separate cache entries
 
-### 비용 비교
+### Cost Comparison
 
-| 항목 | API Gateway 캐시 | CloudFront |
-|------|-----------------|------------|
-| 월 비용 | ~$14.00 (0.5GB 캐시) | ~$1.00 (10M req) |
-| 캐시 히트 속도 | ~120ms | ~20ms |
-| Query string 캐싱 | 불가 ({proxy+}) | 가능 |
-| 글로벌 엣지 | 없음 | 400+ PoP |
+| Item | API Gateway Cache | CloudFront |
+|------|------------------|------------|
+| Monthly cost | ~$14.00 (0.5GB cache) | ~$1.00 (10M req) |
+| Cache hit latency | ~120ms | ~20ms |
+| Query string caching | Not supported ({proxy+}) | Supported |
+| Global edge locations | None | 400+ PoPs |
 
-## 추가 최적화 권장사항
+## Further Optimization Recommendations
 
-| 개선 | 효과 | 복잡도 |
-|------|------|--------|
-| Lambda SnapStart / Provisioned Concurrency | cold start 제거 | 낮음 |
-| Athena Prepared Statements | 쿼리 계획 재사용 | 중간 |
-| DynamoDB 결과 캐시 | 포인트 쿼리 <10ms | 중간 |
-| Iceberg 정렬 키 (pos) | 스캔 효율 향상 | 높음 |
+| Improvement | Impact | Complexity |
+|-------------|--------|------------|
+| Lambda SnapStart / Provisioned Concurrency | Eliminate cold starts | Low |
+| Athena Prepared Statements | Reuse query plans | Medium |
+| DynamoDB result cache | Point queries <10ms | Medium |
+| Iceberg sort key (pos) | Improved scan efficiency | High |
