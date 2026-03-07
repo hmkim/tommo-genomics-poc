@@ -58,7 +58,7 @@
 ## Layer 2: Iceberg Tables on S3 Tables
 
 **Table Bucket**: `tommo-poc-iceberg` (S3 Tables, ap-northeast-1)
-**Table Bucket ARN**: `arn:aws:s3tables:ap-northeast-1:664263524008:bucket/tommo-poc-iceberg`
+**Table Bucket ARN**: `arn:aws:s3tables:ap-northeast-1:<ACCOUNT_ID>:bucket/tommo-poc-iceberg`
 **Namespace**: `genomics`
 **Format**: Sparse tall format (0|0 excluded from genotypes)
 **Started**: 2026-02-28
@@ -117,7 +117,7 @@
 - [x] Athena query integration verified via `s3tablescatalog`
 
 ### Athena Integration
-- **Athena Data Catalog**: `s3tablescatalog` → Glue catalog-id `664263524008:s3tablescatalog/tommo-poc-iceberg`
+- **Athena Data Catalog**: `s3tablescatalog` → Glue catalog-id `<ACCOUNT_ID>:s3tablescatalog/tommo-poc-iceberg`
 - **Database**: `genomics` (4 tables: variants, genotypes, samples, phenotypes)
 - **Lake Formation role**: `S3TablesRoleForLakeFormation` (path: `/service-role/`)
   - Registered with `--with-privileged-access --with-federation`
@@ -203,8 +203,8 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 ## Layer 3: REST API — Authentication & Caching
 
 **Date**: 2026-03-03
-**API**: `tommo-poc-api` (`1o1k4f1gv2`), stage `v1`
-**Base URL**: `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+**API**: `tommo-poc-api` (`<API_ID>`), stage `v1`
+**Base URL**: `https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1`
 
 ### API Key Authentication
 - [x] `/health` resource — explicit GET, `apiKeyRequired: false` (unauthenticated)
@@ -237,7 +237,7 @@ GROUP BY p.diabetes;  -- Control=0.56, Diabetes=0.58 (3s)
 - Lambda code saved in `api/` directory (lambda_function.py, athena_client.py, queries.py)
 
 ### CloudFront CDN Cache (2026-03-07)
-- [x] Distribution: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
+- [x] Distribution: `<CF_DIST_ID>` → `<CF_DOMAIN>.cloudfront.net`
 - [x] Cache key: **path + all query strings** (separate cache per phenotype params)
 - [x] Origin request: forwards `x-api-key` header (not included in cache key)
 - [x] TTL: 3600s default, 86400s max

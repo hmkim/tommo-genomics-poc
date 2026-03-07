@@ -116,7 +116,7 @@ E2E time breakdown:
 
 Replaced API Gateway cache with CloudFront. Query strings are included in the cache key, enabling per-parameter caching for phenotype queries.
 
-**Distribution**: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
+**Distribution**: `<CF_DIST_ID>` → `<CF_DOMAIN>.cloudfront.net`
 
 ### CloudFront vs Direct API Gateway
 

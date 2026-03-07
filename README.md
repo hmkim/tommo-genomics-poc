@@ -37,7 +37,7 @@ Proof-of-concept genomics data platform on AWS, built with 1000 Genomes Phase 3 
 
 ## API
 
-**Base URL**: `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+**Base URL**: `https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1`
 
 All endpoints except `/health` require an `x-api-key` header.
 
@@ -53,15 +53,15 @@ All endpoints except `/health` require an `x-api-key` header.
 
 ```bash
 # Health check (no key required)
-curl https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/health
+curl https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/health
 
 # Variant lookup (API key required)
 curl -H "x-api-key: $TOMMO_API_KEY" \
-  https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22/16058766
+  https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22/16058766
 
 # Population allele frequency
 curl -H "x-api-key: $TOMMO_API_KEY" \
-  https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/population/22/16058766
+  https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/population/22/16058766
 ```
 
 See [docs/api.md](docs/api.md) for full API reference with response formats.
@@ -97,7 +97,7 @@ docs/
 | S3 Bucket | `tommo-poc-nrt` | Raw VCF + metadata storage |
 | S3 Table Bucket | `tommo-poc-iceberg` | Iceberg table storage |
 | Lambda | `tommo-poc-genomics-api` | API handler (Python 3.11) |
-| API Gateway | `tommo-poc-api` (`1o1k4f1gv2`) | REST API + cache |
+| API Gateway | `tommo-poc-api` (`<API_ID>`) | REST API + cache |
 | Athena Workgroup | `tommo-poc` | Query execution (10 GB scan limit) |
 | IAM Role | `tommo-poc-lambda-role` | Lambda execution role |
 

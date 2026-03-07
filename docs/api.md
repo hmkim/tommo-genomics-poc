@@ -1,14 +1,14 @@
 # API Reference
 
-**CloudFront URL** (recommended): `https://d2j6d8czbgjyup.cloudfront.net`
-**API Gateway URL** (direct): `https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1`
+**CloudFront URL** (recommended): `https://<CF_DOMAIN>.cloudfront.net`
+**API Gateway URL** (direct): `https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1`
 
 ## Authentication
 
 All endpoints except `/health` require an API key via the `x-api-key` header.
 
 ```bash
-curl -H "x-api-key: YOUR_API_KEY" https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22/16058766
+curl -H "x-api-key: YOUR_API_KEY" https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22/16058766
 ```
 
 Requests without a valid API key return `403 Forbidden`:
@@ -94,7 +94,7 @@ Query variants by allele frequency range within a chromosome.
 **Example**:
 ```bash
 curl -H "x-api-key: $KEY" \
-  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22?af_min=0.1&af_max=0.5&limit=5"
+  "https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/variants/22?af_min=0.1&af_max=0.5&limit=5"
 ```
 
 **Response** `200 OK`:
@@ -133,7 +133,7 @@ Get allele frequency broken down by super-population (AFR, AMR, EAS, EUR, SAS).
 **Example**:
 ```bash
 curl -H "x-api-key: $KEY" \
-  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/population/22/16058766"
+  "https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/population/22/16058766"
 ```
 
 **Response** `200 OK`:
@@ -192,15 +192,15 @@ No parameters defaults to `diabetes=true` (backward compatible).
 ```bash
 # Default: diabetes vs control
 curl -H "x-api-key: $KEY" \
-  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766"
+  "https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766"
 
 # Custom: HbA1c >= 8.6
 curl -H "x-api-key: $KEY" \
-  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?hba1c_min=8.6"
+  "https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?hba1c_min=8.6"
 
 # Compound: diabetes AND BMI >= 30
 curl -H "x-api-key: $KEY" \
-  "https://1o1k4f1gv2.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?diabetes=true&bmi_min=30"
+  "https://<API_ID>.execute-api.ap-northeast-1.amazonaws.com/v1/af/phenotype/22/16058766?diabetes=true&bmi_min=30"
 ```
 
 **Response** `200 OK`:

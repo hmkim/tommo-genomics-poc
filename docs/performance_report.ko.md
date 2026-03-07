@@ -116,7 +116,7 @@ variant_id=rs3001810, ref=G, alt=A, AF=0.268171, AN=5008
 
 API Gateway 캐시를 CloudFront로 대체. Query string을 캐시 키에 포함하여 phenotype 파라미터별 개별 캐싱 가능.
 
-**Distribution**: `E2GV5PC7I0FBYZ` → `d2j6d8czbgjyup.cloudfront.net`
+**Distribution**: `<CF_DIST_ID>` → `<CF_DOMAIN>.cloudfront.net`
 
 ### CloudFront vs API Gateway 직접 호출
 

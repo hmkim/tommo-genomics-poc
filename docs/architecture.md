@@ -78,7 +78,7 @@ VCF naming convention:
 ## Layer 2: Iceberg Tables
 
 **S3 Table Bucket**: `tommo-poc-iceberg`
-**Table Bucket ARN**: `arn:aws:s3tables:ap-northeast-1:664263524008:bucket/tommo-poc-iceberg`
+**Table Bucket ARN**: `arn:aws:s3tables:ap-northeast-1:<ACCOUNT_ID>:bucket/tommo-poc-iceberg`
 
 ### Table Schemas
 
@@ -137,7 +137,7 @@ VCF naming convention:
 ### Athena Integration
 
 - **Data catalog**: `s3tablescatalog`
-- **Glue catalog ID**: `664263524008:s3tablescatalog/tommo-poc-iceberg`
+- **Glue catalog ID**: `<ACCOUNT_ID>:s3tablescatalog/tommo-poc-iceberg`
 - **Database**: `genomics`
 - **Workgroup**: `tommo-poc` (10 GB scan limit)
 - **Lake Formation role**: `S3TablesRoleForLakeFormation` (registered with `--with-privileged-access --with-federation`)
@@ -156,7 +156,7 @@ The Lambda handler uses Athena to query the Iceberg tables via `s3tablescatalog`
 
 ### API Gateway
 
-- **API**: `tommo-poc-api` (ID: `1o1k4f1gv2`)
+- **API**: `tommo-poc-api` (ID: `<API_ID>`)
 - **Type**: Regional REST API
 - **Stage**: `v1`
 
